@@ -126,6 +126,66 @@ test("saved one file each, listed newest first, admins' JSON as sent", async () 
   }
 });
 
+test("marked treated by an admin, and untreated again", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "adc-feedback-"));
+  const previous = global.pathToUserContent;
+  global.pathToUserContent = dir;
+  const codeOfAsync = (promise) =>
+    promise.then(
+      () => undefined,
+      (err) => err.code
+    );
+  try {
+    const { id } = await feedback.add({
+      input: { message: "un bug", type: "bug" },
+      now: new Date("2026-11-20T10:00:00Z"),
+    });
+
+    const treated = await feedback.update({
+      id,
+      input: { treated: true },
+      token_path: "authors/admin",
+      now: new Date("2026-11-21T09:00:00Z"),
+    });
+    assert.equal(treated.treated, true);
+    assert.equal(treated.treated_date, "2026-11-21T09:00:00.000Z");
+    assert.equal(treated.treated_by, "authors/admin");
+    assert.equal(treated.message, "un bug");
+    assert.deepEqual((await feedback.list())[0], treated);
+
+    const untreated = await feedback.update({ id, input: { treated: false } });
+    assert.equal(untreated.treated, undefined);
+    assert.equal(untreated.treated_date, undefined);
+    assert.equal(untreated.treated_by, undefined);
+    assert.deepEqual((await feedback.list())[0], untreated);
+
+    assert.equal(
+      await codeOfAsync(feedback.update({ id, input: { treated: "yes" } })),
+      "invalid_feedback_treated"
+    );
+    assert.equal(
+      await codeOfAsync(feedback.update({ id, input: null })),
+      "invalid_feedback_treated"
+    );
+    // only the names add() gives: no path out of the folder
+    for (const other of [
+      "../meta",
+      "2026-11-20_10-00-00_000000",
+      `${id}/../x`,
+      undefined,
+    ])
+      assert.equal(
+        await codeOfAsync(
+          feedback.update({ id: other, input: { treated: true } })
+        ),
+        "feedback_not_found"
+      );
+  } finally {
+    global.pathToUserContent = previous;
+    await fs.remove(dir);
+  }
+});
+
 test("the email to the admins: what it is, who, and a reply to them", () => {
   const entry = {
     id: "x",

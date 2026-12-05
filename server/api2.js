@@ -50,6 +50,7 @@ module.exports = (function () {
     // feedback on the app: sent by anyone, read by admins (feedback.js)
     app.post("/_api2/_feedback", _generalPasswordCheck, _addFeedback);
     app.get("/_api2/_feedback", _onlyAdmins, _getFeedback);
+    app.patch("/_api2/_feedback/:id", _onlyAdmins, _updateFeedback);
 
     app.get("/_api2/_storagePath", _onlyAdmins, _getStoragePath);
     app.patch("/_api2/_storagePath", _onlyAdmins, _setStoragePath);
@@ -563,6 +564,26 @@ module.exports = (function () {
     } catch (err) {
       dev.error(err.message);
       return res.status(500).send({ code: "failed_to_read_feedback" });
+    }
+  }
+
+  // { treated: true | false }: answers the feedback, updated
+  async function _updateFeedback(req, res) {
+    dev.logapi();
+    try {
+      const token_path = auth.extractAndCheckToken({ req });
+      const entry = await feedback.update({
+        id: req.params.id,
+        input: req.body,
+        token_path,
+      });
+      return res.status(200).json(entry);
+    } catch (err) {
+      if (err.code === "feedback_not_found")
+        return res.status(404).send({ code: err.code });
+      if (err.code) return res.status(400).send({ code: err.code });
+      dev.error(err.message);
+      return res.status(500).send({ code: "failed_to_update_feedback" });
     }
   }
 
