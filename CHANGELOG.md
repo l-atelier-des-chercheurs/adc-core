@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.15
 
 - Feedback marked treated by the instance's admins: `PATCH /_api2/_feedback/<id>` (admins) with `{ treated: true }` adds `treated: true`, `treated_date` and `treated_by` (the admin's `token_path`, as checked by the server) to its file, and answers the feedback, updated; `{ treated: false }` removes them. `404` (`feedback_not_found`) for an id that `POST` didn't give (only those names are read: no path out of `<content>/feedback/`), `400` (`invalid_feedback_treated`) when `treated` isn't a boolean. `GET` lists them with these fields. Asked by Les Cahiers du Studio: its admins fold the treated ones in their list. Tests in `test-feedback.js`.
 - Security: the PDF/PNG export browser read a non-public folder (`GET …/_public`, behind a general password) with one token for the whole instance, kept until the server restarted: it travelled in the URL (`?superadmintoken=`), which a reverse proxy logs, as does the debug mode, and it opened every folder for weeks. Each export now has its own token: valid for the exported folder (e.g. `spaces/<s>/projects/<p>/publications/<x>`) and what it holds, nowhere else (not its project nor its space), revoked when the export ends (6 hours at most if it never ends), kept in memory only. The query keeps its name, `superadmintoken`, for the pages that pass it on. Tests in `test-export-token.js`.
