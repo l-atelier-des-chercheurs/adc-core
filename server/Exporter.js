@@ -345,16 +345,20 @@ class Exporter {
   }
 
   async _loadPageAndPrint() {
+    let export_token;
     try {
       dev.logfunction();
 
       let url = this._createURLFromPath(this.path_to_folder);
 
+      export_token = auth.createExportToken({
+        path_to_folder: this.path_to_folder,
+      });
       const url_query = {
         ...(this.instructions.url_query || {}),
       };
       delete url_query.superadmintoken;
-      url_query.superadmintoken = auth.getSuperadminToken();
+      url_query.superadmintoken = export_token;
 
       const searchParams = new URLSearchParams(url_query);
       url += "?" + searchParams.toString();
@@ -390,6 +394,8 @@ class Exporter {
         info: err.message,
       });
       throw new Error(`failed`);
+    } finally {
+      if (export_token) auth.revokeExportToken(export_token);
     }
   }
 

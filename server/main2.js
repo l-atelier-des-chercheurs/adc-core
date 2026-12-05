@@ -220,8 +220,6 @@ async function setupApp() {
     from: "main2",
   });
 
-  auth.createSuperadminToken();
-
   // older versions kept the instance's general_password and signup_password
   // in clear in the settings' history (history.js): blanked, before any
   // request can read or append to it

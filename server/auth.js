@@ -8,7 +8,9 @@ const folder = require("./folder"),
 
 module.exports = (function () {
   let tokens = {};
-  let superadmintoken = undefined;
+  // short-lived tokens that let the export browser read non-public folders:
+  // in memory only, one per export, revoked when it ends
+  let export_tokens = new Map();
   let cleanupInterval = null;
   let path_to_tokens = null;
 
@@ -69,14 +71,36 @@ module.exports = (function () {
       return token;
     },
 
-    createSuperadminToken() {
-      superadmintoken = crypto.randomBytes(32).toString("hex");
+    // the scope is the exported folder and what it holds (e.g.
+    // spaces/s/projects/p/publications/x): the export page (do•doc's
+    // PublicationView) reads only that folder, through `_public`
+    createExportToken({ path_to_folder, expires_in_minutes = 6 * 60 }) {
+      const now = Date.now();
+      for (const [t, { expires_at }] of export_tokens)
+        if (now > expires_at) export_tokens.delete(t);
+
+      const token = crypto.randomBytes(32).toString("hex");
+      const scope = _toSlashPath(path_to_folder);
+      export_tokens.set(token, {
+        scope,
+        expires_at: now + expires_in_minutes * 60 * 1000,
+      });
+      return token;
     },
-    getSuperadminToken() {
-      return superadmintoken;
+    revokeExportToken(token) {
+      export_tokens.delete(token);
     },
-    checkSuperadminToken(t) {
-      return superadmintoken === t;
+    checkExportToken({ token, path_to_folder }) {
+      if (typeof token !== "string" || !export_tokens.has(token)) return false;
+      const { scope, expires_at } = export_tokens.get(token);
+      if (Date.now() > expires_at) {
+        export_tokens.delete(token);
+        return false;
+      }
+      // an empty scope (no path given) would open everything
+      if (!scope) return false;
+      const p = _toSlashPath(path_to_folder);
+      return p === scope || p.startsWith(scope + "/");
     },
     extractAndCheckToken({ req }) {
       if (!req.headers || !req.headers.authorization) {
@@ -255,6 +279,16 @@ module.exports = (function () {
       clearInterval(cleanupInterval);
     }
   });
+
+  // "spaces\s1\" or "/spaces/s1" -> "spaces/s1": both sides of the export
+  // token's check written the same way
+  function _toSlashPath(p) {
+    return utils
+      .convertToSlashPath(p || "")
+      .split("/")
+      .filter(Boolean)
+      .join("/");
+  }
 
   return API;
 })();

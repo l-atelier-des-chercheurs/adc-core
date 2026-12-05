@@ -1167,8 +1167,13 @@ module.exports = (function () {
       // 3. Check if folder is public or superadmin access
       const { general_password } = await settings.get();
       if (d.$public !== true && general_password) {
-        // only allow queries with superadmintoken
-        if (!auth.checkSuperadminToken(req.query?.superadmintoken)) {
+        // only allow the export browser, with the token of its export
+        if (
+          !auth.checkExportToken({
+            token: req.query?.superadmintoken,
+            path_to_folder,
+          })
+        ) {
           const err = new Error("Folder is not public");
           err.code = "folder_not_public";
           throw err;
