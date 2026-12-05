@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Thumbs and covers (`thumbs/…?v=<mtime>`, `meta_cover.jpeg?v=…`) are cached by browsers for good (`Cache-Control: private, max-age=31536000, immutable`): their `?v=` changes with each new version. They were served with `max-age=0`, so a page of 200 thumbs sent 200 requests (answered `304`) at each reload. Any file of the content requested with a `v` query gets this header, media included when the app links them so (do•doc: `?v=<$date_created>`; a replaced media gets a new file name); without one, still checked each time. `private`: a CDN or a proxy doesn't keep them, so a removed file isn't served from there for a year.
 - A folder's history (`meta_archive.jsonl`) has the fields of one update in their order: each was appended on its own, in parallel, and their lines landed in any order (another one on Linux than on macOS, which failed `test-history.js` in CI for 0.2.14). One write per update now.
 
 ## 0.2.14

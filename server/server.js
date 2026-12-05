@@ -123,7 +123,19 @@ module.exports = function () {
     else next();
   });
 
-  app.use(express.static(global.pathToUserContent));
+  app.use(
+    express.static(global.pathToUserContent, {
+      setHeaders: (res) => {
+        // thumbs and covers are linked with ?v=<mtime> (thumbs.js), and
+        // do•doc links media with ?v=<$date_created>: a new version gets a new
+        // URL, so a browser can keep them for good instead of asking again for
+        // each one at every reload. Without ?v=, still checked (ETag, 304).
+        // private: no shared cache (CDN, proxy) keeps a file once removed
+        if (res.req.query.v)
+          res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+      },
+    })
+  );
   app.use(
     "/_client",
     express.static(global.appPaths.clientDist, {
