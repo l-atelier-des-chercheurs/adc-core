@@ -35,6 +35,44 @@ Started on 2026-11-17, then put aside. What was found:
 - Try by hand in an app: ZIP download (archiver), PDF / PNG export and thumbnails (puppeteer), image import (sharp), collaborative editing (sharedb), sending a mail (nodemailer), choosing a content folder in Electron (electron-store).
 - CHANGELOG entry, and an update to the `allowScripts` section of the README.
 
+## Private folders: hidden from the list, the rooms and the events
+
+Noted on 2026-11-24, needed by Les Cahiers du Studio before opening its pilot instance to other people (its plan: `TODO-fin-novembre.md`, section 1). A private folder must show neither its title nor its content to anyone who can't see it, through the API or the sockets. Today:
+
+- **The list leaks.** `GET /_api2/<type>` returns every folder, private ones included (title, description, cover): the `// todo` in `_getFolders`. Opening a private folder is protected (`_restrictIfPrivate`); listing it is not.
+- **The rooms leak.** `joinRoom` checks nothing (the `// todo` in `server/sockets.js`): anyone can join `content/cahiers/<slug>` of a private folder and receive its `fileCreated`, `fileUpdated`…
+- **The type's room leaks.** `folderCreated` / `folderUpdated` / `folderRemoved` are sent to the whole room of the type (`cahiers`), private folders included.
+- **`_public` leaks without a general password.** `GET …/<folder>/_public` only refuses a folder that isn't `$public` when the instance has a `general_password` (`_getPublicFolder`): without one, it sends any folder with its files (`embed_source`), private ones included, to anyone. It should apply the same rule (`canSeeFolder`), the export token aside.
+
+Proposal, on the model of the presence (`sendPresence` / `getPresenceFor`), which already sends each socket what it may see. Every socket has its `token_path`, checked when it connects, and the apps reconnect when someone logs in or out.
+
+- [ ] **One rule**, `canSeeFolder(meta, token_path)`: the folder is public, or `token_path` is one of its admins or contributors, or an instance admin. Used for the list, the rooms and the events.
+- [ ] **List**: `_getFolders` only returns what the requester can see.
+- [ ] **`_public`**: refuses a folder the requester can't see, general password or not; the export token (`checkExportToken`) still opens the exported folder.
+- [ ] **Rooms**: `joinRoom` refuses a private folder's room to whoever can't see it (check the token first, as `_restrictIfPrivate` does).
+- [ ] **Events of the type's room, sent socket by socket.** Compare what the socket saw before the change and after it:
+  - saw it, still does → `folderUpdated` (`changed_data`), as today;
+  - didn't, now does (made public, or added as a contributor) → `folderCreated` with the full meta;
+  - did, no longer does → `folderRemoved`;
+  - didn't, still doesn't → nothing.
+
+  To know "before", the PATCH route reads `$status`, `$admins` and `$contributors` before updating (the meta is cached). `folderCreated` and `folderRemoved` follow the same rule: a folder created private is only announced to those who can see it.
+- [ ] **The folder's own room**: whoever loses access (folder made private, contributor removed) leaves the room (`socketsLeave`) and gets `folderRemoved`.
+- [ ] Tests: filtered list, refused room, the four transitions.
+- [ ] A minor version, no API change: do•doc gets the same fix.
+
+## Signup password checked on the server
+
+Noted on 2026-11-24. The instance's `signup_password` is only checked in the browser: the server sends its hash to the apps (`signup_password_hashed`, a 32-bit `hashCode`), and do•doc's `CreateAuthor.vue` compares it before showing the form. `POST /_api2/authors` itself doesn't ask for it (`$can_be_created_by: "everyone"`): anyone can create an account straight through the API, and a 32-bit hash is quickly brute-forced.
+
+- [ ] `_createFolder` on `authors` (or any type whose creation is open to everyone, when the instance has a `signup_password`): require the submitted signup password, compared with `_isSameSecret`, and answer `submitted_signup_password_is_wrong` otherwise.
+- [ ] Stop sending `signup_password_hashed`; send `has_signup_password` instead. do•doc then sends the password with the creation instead of checking it itself (its error message stays the same).
+- [ ] Also check: can whoever creates an author set fields they shouldn't (`$admins`, `$contributors`, `$status`) on it?
+- [ ] Les Cahiers du Studio's signup form (`client-vue3/src/components/LoginModal.vue`, 2026-11-24) checks the code against `signup_password_hashed` like do•doc: once the server checks it, send the code with the creation and drop its `hashCode`.
+- [ ] **Unique fields compare as written**: "Louis" and "louis", or two emails differing in case, are both accepted (`checkFieldUniqueness`). Compare names and emails case-insensitively (Les Cahiers lowercases emails before sending them, meanwhile).
+- [ ] **Limit login attempts per account.** `POST …/_login` only goes through the global `slowDown` (60 requests a minute per IP, then up to 1 s of delay): parallel requests aren't slowed down, nothing locks an account after failures, and account names are public (the login list). E.g. 10 failed attempts per account in 15 minutes, then refuse with `too_many_attempts` for a while (and per IP too). Les Cahiers asks for passwords of at least 6 characters; short passwords stay guessable until this is done.
+- [ ] **Authors' emails are public.** `email` is an ordinary schema field: `GET /_api2/authors` sends every author's email to any visitor. Strip it (and any field marked private in the schema, e.g. `"private": true`) from what others receive; only the author and instance admins see it. Needed before asking for an email at signup (password recovery).
+
 ## Client: catching up after a disconnection
 
 Noted on 2026-11-19, from Les Cahiers du Studio v3. The code is in the apps' client, not in this repository: dodoc's `client/src/adc-core/api.js` (`rejoinRooms`, `refreshStoreForRoom`, `markAllStoreStale`). Les Cahiers already does both points below, in `client-vue3/src/stores/content.js` (`refresh`).
