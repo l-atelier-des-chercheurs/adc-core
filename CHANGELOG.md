@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Electron 44.10.1 (was 44.9.0): it embeds Node 24.22.1, the version `.nvmrc` and `engines.node` require since 0.2.2 (Brotli CVE-2026-111497). 44.9.0 embedded 24.22.0, without that fix, and had an Electron advisory of its own.
+- Electron: the window is always reachable. A saved position was only checked when the state file had the display's bounds, and had to fit wholly inside the display, taskbar included. It is now checked every time: at least 100 px of the window, title bar included, on some display's work area (a few px of tolerance for Windows' invisible borders), or it opens centered on the primary display. Once created, a minimized window is restored, and one out of reach (a display unplugged, another scaling) is centered.
+
 ## 0.2.15
 
 - Feedback marked treated by the instance's admins: `PATCH /_api2/_feedback/<id>` (admins) with `{ treated: true }` adds `treated: true`, `treated_date` and `treated_by` (the admin's `token_path`, as checked by the server) to its file, and answers the feedback, updated; `{ treated: false }` removes them. `404` (`feedback_not_found`) for an id that `POST` didn't give (only those names are read: no path out of `<content>/feedback/`), `400` (`invalid_feedback_treated`) when `treated` isn't a boolean. `GET` lists them with these fields. Asked by Les Cahiers du Studio: its admins fold the treated ones in their list. Tests in `test-feedback.js`.
