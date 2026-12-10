@@ -25,9 +25,8 @@ Started on 2026-11-17, then put aside. What was found:
 
 ### Electron and Node
 
-- Electron 44.9.0 (current) embeds Node 24.22.0, **below** the 24.22.1 required since 0.2.2 (Brotli CVE).
-- 44.10.0 / 44.10.1 embed Node 24.22.1 (matches `.nvmrc`) and fix the Electron advisory.
-- 44.11.x embeds Node 24.22.2: it would also mean moving `.nvmrc` and `engines.node` to 24.22.2, here and in every app.
+- Done: Electron 44.10.1 (Node 24.22.1, matches `.nvmrc`; 44.9.0 embedded 24.22.0, below the 24.22.1 required since 0.2.2).
+- 44.10.2 and later embed Node 24.22.2+: it would also mean moving `.nvmrc` and `engines.node` to 24.22.2, here and in every app.
 
 ### Before releasing
 
