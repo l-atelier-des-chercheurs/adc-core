@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.16
 
 - Security: when an admin changed another account's password (`PATCH /_api2/authors/<slug>` with `$password`), the sessions closed were the admin's own (all but the current one), and the account's stayed valid: changing a password to cut someone's access cut nothing. The sessions closed are now the account's: all of them when someone else changes it, all but the current one when one changes one's own. They are closed before the server answers. `auth.removeAllTokensForFolder` also matches a path written with `\` (Windows), as its other callers (removing an account…) pass it.
 - Security: the new password's hash (scrypt, with its salt) was sent back in the answer to that `PATCH` and broadcast with `folderUpdated` to the rooms `authors/<slug>` and `authors`, which any socket can join (`joinRoom` checks nothing yet): anyone listening got the hash of each password changed, to attack it offline. `$password` is now only ever `"_active"` (or `""`) out of `folder.js`, as `getFolder` already gave it, in its answers and in all events: filtered in one place for every folder meta that leaves it (`getFolder`, hence `getFolders`, `_getfolders` and `folderCreated`; `updateFolder`'s changed meta). Tests in `test-password-change.js`, through the real routes: whose sessions are closed in either case, no hash in the answer nor in `folderUpdated`, `folderCreated` or `_getfolders`.
