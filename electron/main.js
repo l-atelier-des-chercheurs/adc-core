@@ -434,6 +434,24 @@ module.exports = (function () {
         // win.webContents.send("fromMain", responseObj);
       });
 
+      // the machine running the app, for the version checker to offer the
+      // matching download; only through the preload, so browsers reaching the
+      // app over the network never see it, and only for the app's own pages
+      ipcMain.removeHandler("get_runtime");
+      ipcMain.handle("get_runtime", (event) => {
+        try {
+          const origin = new URL(event.senderFrame?.url).origin;
+          if (origin !== new URL(global.appInfos.homeURL).origin) return null;
+        } catch (err) {
+          return null;
+        }
+        return {
+          platform: process.platform,
+          arch: process.arch,
+          appimage: !!process.env.APPIMAGE,
+        };
+      });
+
       return resolve(win);
     });
   }

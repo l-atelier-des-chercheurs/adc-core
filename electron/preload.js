@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ipcRenderer.on(channel, (event, ...args) => func(...args));
     }
   },
+  // { platform, arch, appimage } of the machine running the app
+  getRuntime: () => ipcRenderer.invoke("get_runtime"),
   desktopCapturer: async (options) => {
     const fn = "[desktopCapturer]";
     try {
