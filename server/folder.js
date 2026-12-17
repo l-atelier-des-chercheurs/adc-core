@@ -140,9 +140,7 @@ module.exports = (function () {
         else delete folder_meta.$preview;
       }
 
-      // remove $password from this object
-      if (folder_meta.$password && folder_meta.$password.length > 0)
-        folder_meta.$password = "_active";
+      _hidePassword(folder_meta);
 
       cache.set({
         namespace: "folders",
@@ -427,7 +425,7 @@ module.exports = (function () {
         key: _getCacheKey({ path_to_folder }),
       });
 
-      return changed_meta;
+      return _hidePassword(changed_meta);
     },
     copyFolder: async ({
       path_to_type,
@@ -913,6 +911,17 @@ module.exports = (function () {
 
   function _getCacheKey({ path_to_folder }) {
     return path_to_folder || "global_settings";
+  }
+
+  // the only way a folder's meta leaves this module (getFolder, and through it
+  // getFolders, getFoldersBySlugs, folderCreated; updateFolder's changed meta,
+  // sent back and broadcast with folderUpdated): its password hash never goes
+  // out, only that one is set. Sockets can join any room (sockets.js), so a
+  // hash in an event would reach anyone.
+  function _hidePassword(meta) {
+    if (typeof meta?.$password === "string" && meta.$password.length > 0)
+      meta.$password = "_active";
+    return meta;
   }
 
   return API;

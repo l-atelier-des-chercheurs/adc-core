@@ -1307,6 +1307,7 @@ module.exports = (function () {
       }
 
       // 6. Send response with changed fields for optimistic client updates
+      // ($password is only ever "_active" there, see folder.js _hidePassword)
       res.status(200).json({
         status: "ok",
         changed_data,
