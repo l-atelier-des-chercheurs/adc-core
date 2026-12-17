@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: when an admin changed another account's password (`PATCH /_api2/authors/<slug>` with `$password`), the sessions closed were the admin's own (all but the current one), and the account's stayed valid: changing a password to cut someone's access cut nothing. The sessions closed are now the account's: all of them when someone else changes it, all but the current one when one changes one's own. They are closed before the server answers. `auth.removeAllTokensForFolder` also matches a path written with `\` (Windows), as its other callers (removing an account…) pass it.
 - Electron 44.10.1 (was 44.9.0): it embeds Node 24.22.1, the version `.nvmrc` and `engines.node` require since 0.2.2 (Brotli CVE-2026-111497). 44.9.0 embedded 24.22.0, without that fix, and had an Electron advisory of its own.
 - Electron: the window is always reachable. A saved position was only checked when the state file had the display's bounds, and had to fit wholly inside the display, taskbar included. It is now checked every time: at least 100 px of the window, title bar included, on some display's work area (a few px of tolerance for Windows' invisible borders), or it opens centered on the primary display. Once created, a minimized window is restored, and one out of reach (a display unplugged, another scaling) is centered.
 

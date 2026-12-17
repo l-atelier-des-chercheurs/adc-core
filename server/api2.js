@@ -1275,7 +1275,25 @@ module.exports = (function () {
         },
       });
 
-      // 4. Append per-field history (fire-and-forget)
+      // 4. If the password changed, sign out the account it belongs to
+      // (path_to_folder), not the one making the request: changing one's own
+      // keeps the current session, an admin changing someone else's signs out
+      // all of that account's sessions. Done before responding, so that once
+      // the change is acknowledged, those sessions are closed.
+      if (
+        changed_data &&
+        Object.prototype.hasOwnProperty.call(changed_data, "$password")
+      ) {
+        const account_path = utils.convertToSlashPath(path_to_folder);
+        if (token_path === account_path)
+          await auth.removeAllTokensForFolderExcept({
+            token_path: account_path,
+            except_token: token,
+          });
+        else await auth.removeAllTokensForFolder({ token_path: account_path });
+      }
+
+      // 5. Append per-field history (fire-and-forget)
       if (data && Object.keys(data).length > 0) {
         history
           .appendUpdated({
@@ -1288,26 +1306,15 @@ module.exports = (function () {
           );
       }
 
-      // 5. Send response with changed fields for optimistic client updates
+      // 6. Send response with changed fields for optimistic client updates
       res.status(200).json({
         status: "ok",
         changed_data,
         path_to_folder: utils.convertToSlashPath(path_to_folder),
       });
 
-      // 6. Notify subscribers (after response)
+      // 7. Notify subscribers (after response)
       _notifyFolderUpdated(path_to_type, path_to_folder, changed_data);
-
-      // 7. If password was changed, revoke all other tokens for this folder (force re-login on other devices)
-      if (
-        changed_data &&
-        Object.prototype.hasOwnProperty.call(changed_data, "$password")
-      ) {
-        await auth.removeAllTokensForFolderExcept({
-          token_path,
-          except_token: token,
-        });
-      }
     } catch (err) {
       _handleUpdateFolderError(err, res, { path_to_folder, token_path });
     }

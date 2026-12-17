@@ -235,10 +235,12 @@ module.exports = (function () {
     },
     async removeAllTokensForFolder({ token_path }) {
       dev.logfunction({ token_path });
-      Object.entries(tokens).find(([token, tp]) => {
-        if (tp.token_path === token_path) delete tokens[token];
+      // tokens are stored with slash paths (createAndStoreToken)
+      const normalized_path = utils.convertToSlashPath(token_path);
+      Object.entries(tokens).forEach(([token, token_data]) => {
+        if (token_data.token_path === normalized_path) delete tokens[token];
       });
-      API.updateTokensFile();
+      await API.updateTokensFile();
     },
     async removeAllTokensForFolderExcept({ token_path, except_token }) {
       const normalized_path = utils.convertToSlashPath(token_path);
