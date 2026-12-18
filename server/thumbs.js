@@ -992,8 +992,11 @@ module.exports = (function () {
     url = utils.addhttp(url);
 
     // links can point to local dodoc instances served with self-signed certificates
+    // the media waits for its thumb: a site that doesn't answer (fetch waits
+    // up to 5 min by default) falls back to a screenshot after 10s
     const response = await fetch(url, {
       dispatcher: new Agent({ connect: { rejectUnauthorized: false } }),
+      signal: AbortSignal.timeout(10_000),
     });
     const html = await response.text();
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Link thumbs are made in about 3s instead of 10 to 13 (with Electron, up to 17). A link without `og:image` gets a screenshot, and the capture waited for `READY_FOR_EXPORT` for 8s (15s in Electron) after the page's `load`: a signal only the apps' own pages send, never a linked site. It now also stops once the page's requests have stopped for 500ms (Puppeteer: `waitForNetworkIdle`, up to 2 requests still open, for a streamed video or a long poll; Electron: no resource ended for 500ms), 8s at most as before. Measured on a few sites: 0.5 to 1.5s after `load`. The media waits for its thumb before it is answered, so adding a link was that much longer. PDF thumbs (their own fixed wait) and exports are unchanged.
+- The page fetched for a link's `og:image` gives up after 10s, then the screenshot is tried: it had no limit (Node's `fetch` waits up to 5 min for a site that doesn't answer), and the media's creation waited for it.
+
 ## 0.2.17
 
 - Link thumbs: a link to an `http://` page whose site has a broken `https` (TLS error, no certificate) got no screenshot when it has no `og:image`. Chrome (Puppeteer) first tries the page in `https` and, when that fails, refuses to go back to `http`: `net::ERR_BLOCKED_BY_CLIENT`, and the media is left with `no_preview`. Puppeteer's Chrome now starts with `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`: the page is loaded as linked (the first alone still tries `https`, the second alone still blocks the way back). Thumbs already marked `no_preview` stay so: delete `<thumbs>/…/<media>.ogimage.jpeg.no_preview` to make them again.

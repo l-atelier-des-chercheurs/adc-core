@@ -8,6 +8,10 @@ const utils = require("./utils");
 const READY_FOR_EXPORT_EVENT = "READY_FOR_EXPORT";
 // Screenshots / thumbs: short fallback when no ready signal.
 const CAPTURE_READY_WAIT_MS = 8_000;
+// A linked site never sends the ready signal: its page counts as ready once
+// no more than 2 requests (a streamed video, a long poll) have run for that
+// long, usually under 1.5s after load
+const CAPTURE_NETWORK_IDLE_MS = 500;
 // PDF/PNG export: edition (paged.js) and heavy pubs need longer than 8s.
 const EXPORT_READY_WAIT_MS = 30_000;
 const READY_SETTLE_MS = 400;
@@ -209,29 +213,40 @@ async function configurePageForExport(page) {
 
 /**
  * Wait for the first ready event or timeout_ms, then READY_SETTLE_MS.
+ * With network_idle, a page whose requests have stopped is ready too.
  */
 async function waitForReadyForExportOrTimeout(
   page,
-  timeout_ms = EXPORT_READY_WAIT_MS
+  timeout_ms = EXPORT_READY_WAIT_MS,
+  { network_idle = false } = {}
 ) {
   const start = Date.now();
-  try {
-    await Promise.race([
-      page.evaluate(() => {
+  let reason = "timed out";
+  const waits = [
+    page
+      .evaluate(() => {
         const p = window.__ready_for_export_promise;
         return p ? p : new Promise(() => {});
-      }),
-      new Promise((r) => setTimeout(r, timeout_ms)),
-    ]);
+      })
+      .then(() => (reason = "ready signal")),
+    new Promise((r) => setTimeout(r, timeout_ms)),
+  ];
+  if (network_idle)
+    waits.push(
+      page
+        .waitForNetworkIdle({
+          idleTime: CAPTURE_NETWORK_IDLE_MS,
+          concurrency: 2,
+          timeout: timeout_ms,
+        })
+        .then(() => (reason = "network idle"))
+    );
+  try {
+    await Promise.race(waits);
   } catch (err) {
     /* navigation / context gone */
   }
-  const elapsed = Date.now() - start;
-  if (elapsed < timeout_ms) {
-    dev.logverbose(`ready signal received after ${elapsed}ms`);
-  } else {
-    dev.logverbose(`ready signal timed out after ${timeout_ms}ms`);
-  }
+  dev.logverbose(`${reason} after ${Date.now() - start}ms`);
   await new Promise((r) => setTimeout(r, READY_SETTLE_MS));
 }
 
@@ -282,9 +297,11 @@ module.exports = (function () {
           await new Promise((r) => setTimeout(r, wait_ms));
         } else {
           dev.logverbose(
-            `Waiting for ${READY_FOR_EXPORT_EVENT} or ${CAPTURE_READY_WAIT_MS}ms`
+            `Waiting for ${READY_FOR_EXPORT_EVENT}, network idle or ${CAPTURE_READY_WAIT_MS}ms`
           );
-          await waitForReadyForExportOrTimeout(page, CAPTURE_READY_WAIT_MS);
+          await waitForReadyForExportOrTimeout(page, CAPTURE_READY_WAIT_MS, {
+            network_idle: true,
+          });
         }
 
         dev.logverbose(`Taking screenshot`);

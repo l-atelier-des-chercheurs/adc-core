@@ -239,7 +239,7 @@ module.exports = (function () {
             // a fixed wait: a square, as Puppeteer's 800×800 clip
             win = wait_ms
               ? await _loadWebpage({ url, width: 800, height: 800, wait_ms })
-              : await _loadWebpage({ url });
+              : await _loadWebpage({ url, until_network_idle: true });
             const image = await win.webContents.capturePage();
             closeWin();
             await writeFileAtomic(full_path_to_thumb, image.toPNG(1.0));
@@ -456,7 +456,15 @@ module.exports = (function () {
     });
   }
 
-  async function _loadWebpage({ url, width = 1600, height = 900, wait_ms }) {
+  // until_network_idle: a linked site never sends READY_FOR_EXPORT. Its page
+  // counts as ready once no request has ended for 500ms, 8s at most
+  async function _loadWebpage({
+    url,
+    width = 1600,
+    height = 900,
+    wait_ms,
+    until_network_idle = false,
+  }) {
     const win = new BrowserWindow({
       width: width,
       height: height,
@@ -483,11 +491,26 @@ module.exports = (function () {
             await new Promise((r) => setTimeout(r, wait_ms));
             return resolve();
           }
-          const ready_wait_ms = 15_000;
+          const ready_wait_ms = until_network_idle ? 8_000 : 15_000;
           const settle_ms = 400;
           const event_name_json = JSON.stringify("READY_FOR_EXPORT");
+          const waits = [];
+          if (until_network_idle)
+            waits.push(
+              win.webContents.executeJavaScript(
+                `new Promise(function (resolve) {
+                  var timer = setTimeout(resolve, 500);
+                  new PerformanceObserver(function () {
+                    clearTimeout(timer);
+                    timer = setTimeout(resolve, 500);
+                  }).observe({ type: "resource" });
+                });`,
+                true
+              )
+            );
           try {
             await Promise.race([
+              ...waits,
               win.webContents.executeJavaScript(
                 `(function () {
                   var event_name = ${event_name_json};
