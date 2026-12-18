@@ -32,6 +32,11 @@ const BROWSER_ARGS = [
   "--enable-unsafe-swiftshader",
   "--font-render-hinting=none",
   "--ignore-certificate-errors",
+  // Chrome rewrites an http:// navigation to https:// first and, in its
+  // "balanced" HTTPS-First mode, refuses to fall back to http when the
+  // site's https is broken (TLS error, no cert): net::ERR_BLOCKED_BY_CLIENT,
+  // so no screenshot of such a link. Load pages as linked
+  "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 ];
 
 let shared_browser = null;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Link thumbs: a link to an `http://` page whose site has a broken `https` (TLS error, no certificate) got no screenshot when it has no `og:image`. Chrome (Puppeteer) first tries the page in `https` and, when that fails, refuses to go back to `http`: `net::ERR_BLOCKED_BY_CLIENT`, and the media is left with `no_preview`. Puppeteer's Chrome now starts with `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`: the page is loaded as linked (the first alone still tries `https`, the second alone still blocks the way back). Thumbs already marked `no_preview` stay so: delete `<thumbs>/…/<media>.ogimage.jpeg.no_preview` to make them again.
+
 ## 0.2.16
 
 - Security: when an admin changed another account's password (`PATCH /_api2/authors/<slug>` with `$password`), the sessions closed were the admin's own (all but the current one), and the account's stayed valid: changing a password to cut someone's access cut nothing. The sessions closed are now the account's: all of them when someone else changes it, all but the current one when one changes one's own. They are closed before the server answers. `auth.removeAllTokensForFolder` also matches a path written with `\` (Windows), as its other callers (removing an account…) pass it.
