@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.17
 
 - Link thumbs: a link to an `http://` page whose site has a broken `https` (TLS error, no certificate) got no screenshot when it has no `og:image`. Chrome (Puppeteer) first tries the page in `https` and, when that fails, refuses to go back to `http`: `net::ERR_BLOCKED_BY_CLIENT`, and the media is left with `no_preview`. Puppeteer's Chrome now starts with `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`: the page is loaded as linked (the first alone still tries `https`, the second alone still blocks the way back). Thumbs already marked `no_preview` stay so: delete `<thumbs>/…/<media>.ogimage.jpeg.no_preview` to make them again.
 
